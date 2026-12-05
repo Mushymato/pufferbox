@@ -1,0 +1,140 @@
+[package]
+edition = "2024"
+rust-version = "1.95.0"
+name = "pufferbox"
+version = "0.1.0"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+
+[package.metadata.cargo-shear]
+# `#[implement]` expands to `::windows_core::...` paths that cargo-shear can't see
+ignored = ["windows-core"]
+
+[lib]
+crate-type = ["cdylib", "rlib", "staticlib"]
+
+[dependencies]
+anyhow = "1.0.104"
+async-trait = "0.1.92"
+async_zip = { version = "0.0.18", features = [
+  "bzip2",
+  "chrono",
+  "deflate",
+  "deflate64",
+  "tokio-fs",
+  "zstd",
+] }
+bitflags = { version = "2.13.2", features = ["serde"] }
+derive_more = { version = "2.1.1", features = ["debug"] }
+enum_dispatch = "0.3.13"
+futures = "0.3.34"
+hex = "0.4.3"
+httparse = "1.10.1"
+indexmap = "2.14.2"
+infer = "0.22.0"
+libc = "0.2.191"
+open = "5.4.4"
+parking_lot = "0.12.5"
+rand = "=0.10.3"
+reqwest = { version = "0.13.5", default-features = false, features = [
+  "form",
+  "json",
+  "query",
+  "stream",
+] }
+serde = { version = "1.0.229", features = ["alloc", "derive", "rc"] }
+serde_json = "1.0.154"
+sha1 = "0.11.0"
+tempfile = "3.27.0"
+tokio = { version = "1.54.0", features = [
+  "fs",
+  "io-util",
+  "macros",
+  "net",
+  "process",
+  "rt",
+  "sync",
+] }
+tracing = "0.1.44"
+url = "2.5.8"
+urlencoding = "2.1.3"
+uuid = { version = "1.28.0", features = ["v7"] }
+zbus = "6.0.0"
+clap = { version = "4.6.7", features = ["derive"] }
+tracing-subscriber = { version = "0.3.23", features = ["chrono", "env-filter"] }
+
+[build-dependencies]
+dunce = "1.0.5"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.11.0", default-features = false, features = ["tokio"] }
+directories = "6.0.0"
+fuser = "0.18.0"
+libseccomp = "0.4.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2 = "0.6.4"
+objc2-app-kit = "0.3.2"
+objc2-foundation = "0.3.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+scopeguard = "1.2.0"
+serde_json = "1.0.154"
+windows = { version = "=0.61.3", features = [
+  "Win32_Graphics_Gdi",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_IO",
+  "Win32_System_Ioctl",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_UI_Accessibility",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell_Common",
+] }
+windows-core = "=0.61.2"
+winreg = "0.56.0"
+
+[target."cfg(unix)".dependencies]
+rustix = "1.1.5"
+
+[lints.clippy]
+bool_to_int_with_if = "warn"
+borrow_as_ptr = "warn"
+cfg_not_test = "warn"
+clear_with_drain = "warn"
+cloned_instead_of_copied = "warn"
+collection_is_never_read = "warn"
+dbg_macro = "warn"
+default_trait_access = "warn"
+explicit_iter_loop = "warn"
+filter_map_next = "warn"
+flat_map_option = "warn"
+format_push_string = "warn"
+get_unwrap = "warn"
+large_include_file = "warn"
+large_stack_arrays = "warn"
+manual_assert = "warn"
+manual_instant_elapsed = "warn"
+manual_is_variant_and = "warn"
+manual_let_else = "warn"
+map_unwrap_or = "allow"
+match_bool = "warn"
+needless_collect = "warn"
+negative_feature_names = "warn"
+non_std_lazy_statics = "warn"
+pathbuf_init_then_push = "warn"
+read_zero_byte_vec = "warn"
+redundant_clone = "warn"
+redundant_feature_names = "warn"
+redundant_type_annotations = "warn"
+result_large_err = "allow"
+todo = "warn"
+too_many_arguments = "allow"
+type_complexity = "allow"
+uninlined_format_args = "warn"
+unnested_or_patterns = "warn"
+wildcard_dependencies = "warn"
