@@ -118,6 +118,7 @@ const PASSTHROUGH_ENVIRONMENT: &[&str] = &[
     "GLFW_IM_MODULE",
     "XMODIFIERS",
     "SDL_IM_MODULE",
+    "STEAM_HOME",
 ];
 
 #[derive(Debug, clap::Parser)]
@@ -185,9 +186,9 @@ async fn main() -> Result<()> {
         read_write
     };
     command.working_directory = Option::from(cli.appdata);
-    command.allow_network = false;
+    command.allow_network = true;
     command.die_with_parent = true;
-    command.stdin = SandboxStdio::Null;
+    command.stdin = SandboxStdio::Inherit;
     command.stdout = SandboxStdio::Pipe;
     command.stderr = SandboxStdio::Pipe;
     command.passthrough_environment = PASSTHROUGH_ENVIRONMENT
@@ -196,7 +197,9 @@ async fn main() -> Result<()> {
         .collect();
     command.extra_environment = {
         let mut extra_environment = BTreeMap::new();
-        extra_environment.extend([("HOME".into(), std::env::home_dir().unwrap().into())]);
+        if let Some(home) = std::env::home_dir() {
+            extra_environment.insert("HOME".into(), home.into());
+        }
         extra_environment
     };
     command.app_container_name = "Pufferbox".into();

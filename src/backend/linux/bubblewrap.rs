@@ -9,19 +9,16 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use async_trait::async_trait;
 use derive_more::Debug;
-use libseccomp::{
-    ScmpAction, ScmpArgCompare, ScmpCompareOp, ScmpFilterContext, ScmpSyscall,
-};
+use libseccomp::{ScmpAction, ScmpArgCompare, ScmpCompareOp, ScmpFilterContext, ScmpSyscall};
 use uuid::Uuid;
 
 use crate::{
     ExposedPath,
     backend::{
-        Backend, SandboxChild, SandboxChildOp, SandboxCommand, SandboxEnv,
-        SandboxExitStatus, SandboxHandle, SandboxHandleOp,
+        Backend, SandboxChild, SandboxChildOp, SandboxCommand, SandboxEnv, SandboxExitStatus,
+        SandboxHandle, SandboxHandleOp,
         linux::{
-            WritableMemoryFile, dbus_proxy::DbusProxy,
-            file_sharing::FileSharing, find_command,
+            WritableMemoryFile, dbus_proxy::DbusProxy, file_sharing::FileSharing, find_command,
         },
         pathset::{PathSet, ReadWritePathSet},
         unix::{self, UnixChild},
@@ -35,9 +32,7 @@ pub struct Bubblewrap;
 
 #[async_trait]
 impl Backend for Bubblewrap {
-    async fn init(
-        _make_helper: crate::helper::MakeHelper,
-    ) -> Result<Box<dyn SandboxEnv>> {
+    async fn init(_make_helper: crate::helper::MakeHelper) -> Result<Box<dyn SandboxEnv>> {
         init().await.map(|env| Box::new(env) as Box<dyn SandboxEnv>)
     }
 }
@@ -67,14 +62,10 @@ pub struct BubblewrapEnv {
 
 #[async_trait]
 impl SandboxEnv for BubblewrapEnv {
-    async fn spawn(
-        &self,
-        command: SandboxCommand,
-    ) -> Result<crate::SandboxChild> {
+    async fn spawn(&self, command: SandboxCommand) -> Result<crate::SandboxChild> {
         super::ensure_valid_command(&command).await?;
         let env = self.clone();
-        crate::backend::run_on_spawn_thread(move || spawn(&env, command))
-            .await?
+        crate::backend::run_on_spawn_thread(move || spawn(&env, command)).await?
     }
 }
 
@@ -170,11 +161,7 @@ impl BubblewrapCommandBuilder {
         self.arguments.push(arg.into());
     }
 
-    pub fn create_dir(
-        &mut self,
-        path: impl Into<SandboxArg>,
-        permissions: u32,
-    ) {
+    pub fn create_dir(&mut self, path: impl Into<SandboxArg>, permissions: u32) {
         self.push("--perms");
         self.push(format!("{permissions:o}"));
         self.push("--dir");
@@ -185,17 +172,13 @@ impl BubblewrapCommandBuilder {
     fn bind_links(&mut self, path: &Path) -> std::io::Result<PathBuf> {
         const MAX_HOPS: u8 = 40;
 
-        fn push_components(
-            path: &Path,
-            components: &mut Vec<OsString>,
-        ) -> std::io::Result<()> {
+        fn push_components(path: &Path, components: &mut Vec<OsString>) -> std::io::Result<()> {
             for component in path.components().rev() {
                 match component {
                     std::path::Component::Prefix(_) => {
                         return Err(std::io::ErrorKind::InvalidFilename.into());
                     }
-                    std::path::Component::RootDir
-                    | std::path::Component::CurDir => {}
+                    std::path::Component::RootDir | std::path::Component::CurDir => {}
                     std::path::Component::ParentDir => {
                         components.push(OsStr::new("..").to_os_string());
                     }
@@ -225,9 +208,7 @@ impl BubblewrapCommandBuilder {
                 if hops > MAX_HOPS {
                     return Err(std::io::ErrorKind::TooManyLinks.into());
                 }
-                if !self.read.contains(resolved.clone())
-                    && !self.write.contains(resolved.clone())
-                {
+                if !self.read.contains(resolved.clone()) && !self.write.contains(resolved.clone()) {
                     self.symlinks.insert(resolved.clone(), link.clone());
                 }
                 if link.is_absolute() {
@@ -242,11 +223,7 @@ impl BubblewrapCommandBuilder {
         Ok(resolved)
     }
 
-    pub fn bind_if_exists(
-        &mut self,
-        bind_behaviour: BindBehaviour,
-        path: &Path,
-    ) {
+    pub fn bind_if_exists(&mut self, bind_behaviour: BindBehaviour, path: &Path) {
         let Ok(path) = std::path::absolute(path) else {
             return;
         };
@@ -313,8 +290,7 @@ impl BubblewrapCommandBuilder {
         let mut read_write_path_set = ReadWritePathSet::default();
 
         for (symlink_dest, symlink_src) in std::mem::take(&mut self.symlinks) {
-            if self.read.contains(symlink_dest.clone())
-                || self.write.contains(symlink_dest.clone())
+            if self.read.contains(symlink_dest.clone()) || self.write.contains(symlink_dest.clone())
             {
                 continue;
             }
@@ -344,10 +320,7 @@ impl BubblewrapCommandBuilder {
     }
 }
 
-fn spawn(
-    env: &BubblewrapEnv,
-    mut command: SandboxCommand,
-) -> Result<crate::SandboxChild> {
+fn spawn(env: &BubblewrapEnv, mut command: SandboxCommand) -> Result<crate::SandboxChild> {
     let mut builder = BubblewrapCommandBuilder::default();
 
     let Some(directories) = directories::BaseDirs::new() else {
@@ -360,11 +333,9 @@ fn spawn(
         .runtime_dir()
         .context("XDG_RUNTIME_DIR is not set")?;
 
-    let file_sharing_mountpoint = xdg_runtime_dir
-        .join(format!("modrinth-file-sharing-{}", Uuid::now_v7()));
-    let file_sharing = match super::file_sharing::mount(
-        file_sharing_mountpoint.clone(),
-    ) {
+    let file_sharing_mountpoint =
+        xdg_runtime_dir.join(format!("modrinth-file-sharing-{}", Uuid::now_v7()));
+    let file_sharing = match super::file_sharing::mount(file_sharing_mountpoint.clone()) {
         Ok(file_sharing) => Some(file_sharing),
         Err(err) => {
             tracing::warn!(
@@ -488,23 +459,14 @@ fn spawn(
     if file_sharing.is_some() {
         // We could bind it to $XDG_RUNTIME_DIR/modrinth-file-sharing, but it's
         // simpler just to bind it to the real location on disk
-        builder.bind_if_exists(
-            BindBehaviour::NoFollowWrite,
-            &file_sharing_mountpoint,
-        );
+        builder.bind_if_exists(BindBehaviour::NoFollowWrite, &file_sharing_mountpoint);
     }
 
     if let Some(pulse_server) = std::env::var_os("PULSE_SERVER") {
-        if let Some(pulse_server_path) =
-            pulse_server.as_encoded_bytes().strip_prefix(b"unix:")
-        {
-            let pulse_server_path = unsafe {
-                OsStr::from_encoded_bytes_unchecked(pulse_server_path)
-            };
-            builder.bind_if_exists(
-                BindBehaviour::FollowRead,
-                Path::new(pulse_server_path),
-            );
+        if let Some(pulse_server_path) = pulse_server.as_encoded_bytes().strip_prefix(b"unix:") {
+            let pulse_server_path =
+                unsafe { OsStr::from_encoded_bytes_unchecked(pulse_server_path) };
+            builder.bind_if_exists(BindBehaviour::FollowRead, Path::new(pulse_server_path));
         }
     } else {
         let pulse_server_path = pulse_path.join("native");
@@ -526,10 +488,7 @@ fn spawn(
     builder.bind_if_exists(BindBehaviour::FollowWrite, Path::new("/run/pulse"));
 
     if let Some(pulse_clientconfig) = std::env::var_os("PULSE_CLIENTCONFIG") {
-        builder.bind_if_exists(
-            BindBehaviour::FollowRead,
-            Path::new(&pulse_clientconfig),
-        );
+        builder.bind_if_exists(BindBehaviour::FollowRead, Path::new(&pulse_clientconfig));
     }
 
     // Bind X11 sockets/xauthority
@@ -542,8 +501,7 @@ fn spawn(
         Path::new(&format!("/tmp/.X11-unix/X{display_index}")),
     );
     if let Some(xauthority) = std::env::var_os("XAUTHORITY") {
-        builder
-            .bind_if_exists(BindBehaviour::FollowRead, Path::new(&xauthority));
+        builder.bind_if_exists(BindBehaviour::FollowRead, Path::new(&xauthority));
     } else {
         builder.bind_if_exists(
             BindBehaviour::FollowRead,
@@ -555,8 +513,7 @@ fn spawn(
     builder.bind_if_exists(BindBehaviour::FollowRead, &command.executable);
 
     for path in &command.ensure_dirs_exist {
-        std::fs::create_dir_all(path)
-            .with_context(|| anyhow!("creating directory {path:?}"))?;
+        std::fs::create_dir_all(path).with_context(|| anyhow!("creating directory {path:?}"))?;
     }
 
     // Bind custom paths
@@ -600,13 +557,10 @@ name={FAKE_FLATPAK_APP_NAME}
 instance-id={instance_id}
 \0"
     );
-    let flatpak_info: CString =
-        CString::from_vec_with_nul(flatpak_info.into_bytes())?;
-    let flatpak_info_fd1 =
-        WritableMemoryFile::open(c"modrinth-sandbox-bwrap-flatpak-info1")?;
+    let flatpak_info: CString = CString::from_vec_with_nul(flatpak_info.into_bytes())?;
+    let flatpak_info_fd1 = WritableMemoryFile::open(c"modrinth-sandbox-bwrap-flatpak-info1")?;
     let flatpak_info_fd1 = flatpak_info_fd1.write(flatpak_info.as_c_str())?;
-    let flatpak_info_fd2 =
-        WritableMemoryFile::open(c"modrinth-sandbox-bwrap-flatpak-info2")?;
+    let flatpak_info_fd2 = WritableMemoryFile::open(c"modrinth-sandbox-bwrap-flatpak-info2")?;
     let flatpak_info_fd2 = flatpak_info_fd2.write(flatpak_info.as_c_str())?;
 
     arguments.push("--file".into());
@@ -623,8 +577,7 @@ instance-id={instance_id}
     arguments.push(format!("{}", bwrapinfo_fd.as_raw_fd()).into());
 
     // Set up xdg-dbus-proxy
-    let dbus_proxy_result =
-        start_dbus_proxy(env, xdg_runtime_dir, &flatpak_info);
+    let dbus_proxy_result = start_dbus_proxy(env, xdg_runtime_dir, &flatpak_info);
     let dbus_proxy = match dbus_proxy_result {
         Ok(dbus_proxy) => {
             arguments.push("--bind".into());
@@ -644,9 +597,7 @@ instance-id={instance_id}
             Some(dbus_proxy)
         }
         Err(err) => {
-            tracing::warn!(
-                "Unable to start dbus proxy, some functionality may be broken: {err}"
-            );
+            tracing::warn!("Unable to start dbus proxy, some functionality may be broken: {err}");
             None
         }
     };
@@ -763,11 +714,7 @@ pub struct BubblewrapSandboxHandle {
 }
 
 impl SandboxHandleOp for BubblewrapSandboxHandle {
-    fn expose_path(
-        &self,
-        path: &Path,
-        permission: PathPermission,
-    ) -> anyhow::Result<ExposedPath> {
+    fn expose_path(&self, path: &Path, permission: PathPermission) -> anyhow::Result<ExposedPath> {
         let is_accessible = |path: &Path, permission| match permission {
             PathPermission::ReadOnly => self.is_path_readable(path),
             PathPermission::ReadWrite => self.is_path_writable(path),
@@ -775,15 +722,12 @@ impl SandboxHandleOp for BubblewrapSandboxHandle {
         if is_accessible(path, permission) {
             return Ok(ExposedPath::Direct);
         }
-        let permission =
-            permission.min(self.path_rules.calculate_expose_permission(path)?);
+        let permission = permission.min(self.path_rules.calculate_expose_permission(path)?);
         if is_accessible(path, permission) {
             return Ok(ExposedPath::Direct);
         }
         let Some(file_sharing) = &self.file_sharing else {
-            bail!(
-                "file cannot be shared because file sharing filesystem failed to start"
-            );
+            bail!("file cannot be shared because file sharing filesystem failed to start");
         };
 
         let proxied_path = file_sharing.add(path.to_path_buf(), permission)?;
@@ -824,15 +768,13 @@ fn start_dbus_proxy(
 
     let (mut arguments, _) = builder.finish();
 
-    let flatpak_info_fd1 =
-        WritableMemoryFile::open(c"modrinth-sandbox-proxy-flatpak-info1")
-            .context("creating flatpak-info memory file 1")?;
+    let flatpak_info_fd1 = WritableMemoryFile::open(c"modrinth-sandbox-proxy-flatpak-info1")
+        .context("creating flatpak-info memory file 1")?;
     let flatpak_info_fd1 = flatpak_info_fd1
         .write(flatpak_info)
         .context("writing to flatpak-info memory file 1")?;
-    let flatpak_info_fd2 =
-        WritableMemoryFile::open(c"modrinth-sandbox-proxy-flatpak-info2")
-            .context("creating flatpak-info memory file 2")?;
+    let flatpak_info_fd2 = WritableMemoryFile::open(c"modrinth-sandbox-proxy-flatpak-info2")
+        .context("creating flatpak-info memory file 2")?;
     let flatpak_info_fd2 = flatpak_info_fd2
         .write(flatpak_info)
         .context("writing to flatpak-info memory file 2")?;
@@ -1214,7 +1156,7 @@ const ALLOWED_SYSCALLS: &[&str] = &[
     "utimensat",
     "utimensat_time64",
     "utimes",
-    "vfork",
+    // "vfork",
     "vmsplice",
     "wait4",
     "waitid",
@@ -1229,8 +1171,7 @@ fn create_seccomp_filter() -> Result<std::os::fd::OwnedFd> {
     // We could cache the fd and dup, but I'm worried that this might allow the child
     // to modify the memfd even when it is sealed, so we just recreate the bpf memfd from scratch
 
-    let Ok(mut filter) = ScmpFilterContext::new(ScmpAction::Errno(libc::EPERM))
-    else {
+    let Ok(mut filter) = ScmpFilterContext::new(ScmpAction::Errno(libc::EPERM)) else {
         return Err(anyhow!("unable to init seccomp filter context"));
     };
 
