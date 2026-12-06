@@ -132,6 +132,7 @@ struct Cli {
     smapi: PathBuf,
     mods: PathBuf,
     appdata: PathBuf,
+    localshare: Option<PathBuf>,
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     args: Vec<OsString>,
 }
@@ -167,8 +168,7 @@ async fn main() -> Result<()> {
     command.executable = cli.smapi;
     command.args = cli.args.into_iter().map(SandboxArg::from).collect();
     command.read_only_paths = {
-        let mut read_only = Vec::from([cli.game.clone()]);
-        read_only.push(Path::new(&cli.game).join("Content"));
+        let read_only = Vec::from([cli.game.clone()]);
         read_only
     };
     command.read_write_paths = {
@@ -176,6 +176,12 @@ async fn main() -> Result<()> {
         traverse_mod_dirs(&cli.mods, &mut read_write).ok();
         read_write.push(cli.appdata.clone());
         read_write.push(Path::new(&cli.game).join("Saves"));
+        read_write.push(Path::new(&cli.game).join("smapi-internal"));
+        if let Some(localshare) = cli.localshare {
+            read_write.push(Path::new(&localshare).join("Screenshots"));
+            read_write.push(Path::new(&localshare).join("DisconnectLogs"));
+            read_write.push(localshare);
+        }
         read_write
     };
     command.working_directory = Option::from(cli.appdata);
@@ -242,7 +248,7 @@ where
         let mut line = String::new();
 
         while reader.read_line(&mut line)? != 0 {
-            write!(output, "child: {line}")?;
+            write!(output, "🐡| {line}")?;
             if !line.ends_with('\n') {
                 writeln!(output)?;
             }
