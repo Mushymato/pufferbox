@@ -5,6 +5,7 @@ mod backend;
 pub mod ffi;
 pub mod helper;
 mod path_access;
+pub mod smapi_process;
 mod util;
 
 use std::{
@@ -280,10 +281,7 @@ impl SandboxChild {
 
     /// Add a callback to be run when the process finishes or the struct is dropped
     /// Requires one of the kill/wait/try_wait/etc. methods to be called
-    pub fn run_on_finish(
-        &mut self,
-        on_finish: Box<dyn FnOnce() + Send + Sync>,
-    ) {
+    pub fn run_on_finish(&mut self, on_finish: Box<dyn FnOnce() + Send + Sync>) {
         self.on_finish.push(on_finish);
     }
 
